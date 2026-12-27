@@ -70,7 +70,8 @@ void PC_Apply(uint16_t *out, const uint16_t *switchesRaw)
             if (c.mask & (1u << i)) out[i] = clampUs(c.ch[i]);
 
     if (c.count != 0 && age < 1000 && ++statusDiv >= 25) {    /* ~50 ms at 2 ms mixer period */
-        uint8_t r[16] = {'P', 'C'};
+        static uint8_t r[16];                                   /* static: USB may read it after we return */
+        r[0] = 'P'; r[1] = 'C';
         statusDiv = 0;
         r[2] = pcState;
         r[3] = (uint8_t)((switchesRaw[SWA] > 1800) | (pos3(switchesRaw[SWB]) << 1) | (pos3(switchesRaw[SWC]) << 3)
