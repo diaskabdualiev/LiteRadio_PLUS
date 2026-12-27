@@ -126,6 +126,11 @@ void Status_Init()
 
 }
 
+uint8_t Get_RCstatus(void)
+{
+    return RCstatus;
+}
+
 uint32_t Get_ProtocolDelayTime()
 {
     return protocolDelayTime;

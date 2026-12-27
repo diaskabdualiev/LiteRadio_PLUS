@@ -19,6 +19,7 @@ typedef enum
     RC_RADIOLINK 	        ,    
     RC_CHRG_AND_JOYSTICK    ,
 }RCstatus_e;
+uint8_t Get_RCstatus(void);   /* RC_RADIOLINK when the radio is on and transmitting */
 
 typedef enum
 {

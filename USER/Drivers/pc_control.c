@@ -4,9 +4,10 @@
 #include "usbd_customhid.h"
 #include "switches.h"
 #include "gimbal.h"
+#include "status.h"
 
 typedef struct {
-    uint16_t ch[8];
+    uint16_t ch[4];
     uint16_t mask;
     uint16_t seq;
     uint8_t  flags;
@@ -20,10 +21,10 @@ static uint8_t  statusDiv = 0;
 
 void PC_OnHidOut(const uint8_t *buf, uint16_t len)
 {
-    if (len < 24 || buf[2] != PC_PROTO_VERSION) return;
+    if (len < 16 || buf[2] != PC_PROTO_VERSION) return;
     uint16_t seq = (uint16_t)(buf[4] | (buf[5] << 8));
     if (pcCmd.count != 0 && seq == pcCmd.seq) return;          /* repeated report: not fresh */
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < 4; i++)
         pcCmd.ch[i] = (uint16_t)(buf[8 + 2 * i] | (buf[9 + 2 * i] << 8));
     pcCmd.mask  = (uint16_t)(buf[6] | (buf[7] << 8));
     pcCmd.flags = buf[3];
@@ -39,6 +40,7 @@ static uint16_t clampUs(uint16_t v)
     return v;
 }
 
+static uint8_t pos3(uint16_t v) { return v < 1200 ? 0 : (v < 1800 ? 1 : 2); }
 static void put16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 
 void PC_Apply(uint16_t *out, const uint16_t *switchesRaw)
@@ -48,8 +50,10 @@ void PC_Apply(uint16_t *out, const uint16_t *switchesRaw)
     c = *(PcCmd_t *)&pcCmd;
     __enable_irq();
 
-    uint32_t now = HAL_GetTick();
-    uint32_t age = now - c.tick;
+    uint8_t rfOn = Get_RCstatus() == RC_RADIOLINK;
+    if (!rfOn) { pcState = PC_STATE_MANUAL; return; }          /* joystick/charging mode: stay out of the way */
+
+    uint32_t age = HAL_GetTick() - c.tick;
     uint8_t scHigh = switchesRaw[SWC] > PC_SC_HIGH_LEVEL;
     uint8_t fresh  = (c.count != 0) && (age <= PC_TIMEOUT_MS) && (c.flags & PC_FLAG_ACTIVE);
 
@@ -59,20 +63,20 @@ void PC_Apply(uint16_t *out, const uint16_t *switchesRaw)
     default:              if (!scHigh) pcState = PC_STATE_MANUAL; break;
     }
 
-    if (pcState == PC_STATE_ACTIVE) {
-        for (int i = 0; i < 8; i++) {
-            if (i == 4 || i == 7) continue;                     /* CH5 arm, CH8 VTX: physical only */
+    if (pcState == PC_STATE_ACTIVE)
+        for (int i = 0; i < 4; i++)                             /* sticks only; CH5-8 are never touched */
             if (c.mask & (1u << i)) out[i] = clampUs(c.ch[i]);
-            else if (i == 6) out[i] = SWITCH_MIN_VALUE;         /* SC is the PC switch: speed gear low unless PC sets it */
-        }
-    }
 
     if (c.count != 0 && age < 1000 && ++statusDiv >= 25) {    /* ~50 ms at 2 ms mixer period */
         uint8_t r[16] = {'P', 'C'};
         statusDiv = 0;
-        r[2] = pcState; r[3] = scHigh;
-        put16(&r[4], c.seq); put16(&r[6], c.count); put16(&r[8], switchesRaw[SWC]);
-        put16(&r[10], out[0]); put16(&r[12], out[2]); put16(&r[14], (uint16_t)(age > 65535 ? 65535 : age));
+        r[2] = pcState;
+        r[3] = (uint8_t)((switchesRaw[SWA] > 1800) | (pos3(switchesRaw[SWB]) << 1) | (pos3(switchesRaw[SWC]) << 3)
+                         | ((switchesRaw[SWD] > 1800) << 5) | 0x80);
+        put16(&r[4], c.seq);
+        r[6] = (uint8_t)(age > 255 ? 255 : age);
+        r[7] = (uint8_t)c.count;
+        for (int i = 0; i < 4; i++) put16(&r[8 + 2 * i], out[i]);
         USBD_CUSTOM_HID_SendReport(&hUsbDeviceFS, r, sizeof(r));
     }
 }
