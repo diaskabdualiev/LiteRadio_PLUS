@@ -1,5 +1,7 @@
 /* PC control for LiteRadio 2 SE V2 CC2500: the computer drives the STICKS (CH1-4) over the existing custom HID.
- * All switches (CH5-8: SA arm, SB mode, SC speed, SD VTX) always come from the physical switches.
+ * SC is the control selector: SC HIGH = laptop drives the sticks, SC mid/low = hand sticks.
+ * CH7 (Cetus speed gear) is fixed to MEDIUM (1500) on air; SC no longer changes the speed.
+ * SA (arm, CH5), SB (flight mode, CH6) and SD (VTX, CH8) always come from the physical switches.
  * Host -> radio, 64-byte HID OUT report (hidapi: prepend report id 0x00):
  *   [0]='P' [1]='C' [2]=version(1) [3]=flags(bit0: PC wants control)
  *   [4..5]=seq u16 LE (must change every packet) [6..7]=mask u16 LE (bits 0-3 -> CH1-4, others ignored)
@@ -19,6 +21,7 @@
 #define PC_FLAG_ACTIVE     0x01
 #define PC_TIMEOUT_MS      100
 #define PC_SC_HIGH_LEVEL   1750
+#define PC_CH7_FIXED_US    1500   /* Cetus speed gear: medium */
 
 enum { PC_STATE_MANUAL = 0, PC_STATE_ACTIVE = 1, PC_STATE_LOCKED = 2 };
 

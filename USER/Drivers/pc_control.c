@@ -53,6 +53,8 @@ void PC_Apply(uint16_t *out, const uint16_t *switchesRaw)
     uint8_t rfOn = Get_RCstatus() == RC_RADIOLINK;
     if (!rfOn) { pcState = PC_STATE_MANUAL; return; }          /* joystick/charging mode: stay out of the way */
 
+    out[6] = PC_CH7_FIXED_US;                                   /* SC is the selector now: speed gear always medium */
+
     uint32_t age = HAL_GetTick() - c.tick;
     uint8_t scHigh = switchesRaw[SWC] > PC_SC_HIGH_LEVEL;
     uint8_t fresh  = (c.count != 0) && (age <= PC_TIMEOUT_MS) && (c.flags & PC_FLAG_ACTIVE);
@@ -64,7 +66,7 @@ void PC_Apply(uint16_t *out, const uint16_t *switchesRaw)
     }
 
     if (pcState == PC_STATE_ACTIVE)
-        for (int i = 0; i < 4; i++)                             /* sticks only; CH5-8 are never touched */
+        for (int i = 0; i < 4; i++)                             /* sticks only; CH5, CH6, CH8 are never touched */
             if (c.mask & (1u << i)) out[i] = clampUs(c.ch[i]);
 
     if (c.count != 0 && age < 1000 && ++statusDiv >= 25) {    /* ~50 ms at 2 ms mixer period */
