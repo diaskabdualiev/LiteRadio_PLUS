@@ -21,6 +21,7 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "usbd_custom_hid_if.h"
+#include "pc_control.h"
 
 /* USER CODE BEGIN INCLUDE */
 #include "mixes.h"
@@ -255,6 +256,11 @@ static int8_t CUSTOM_HID_OutEvent_FS(uint8_t event_idx, uint8_t state)
     unsigned char USB_Received_Count = 0;
     USB_Received_Count = USBD_GetRxCount( &hUsbDeviceFS,CUSTOM_HID_EPOUT_ADDR ); 
     hhid = (USBD_CUSTOM_HID_HandleTypeDef*)hUsbDeviceFS.pClassData;
+    if (hhid->Report_buf[0] == 'P' && hhid->Report_buf[1] == 'C')   /* PC control: never reaches the flash-writing config path */
+    {
+        PC_OnHidOut(hhid->Report_buf, USBD_CUSTOMHID_OUTREPORT_BUF_SIZE);
+        return (USBD_OK);
+    }
     
     for(i=0;i<USB_Received_Count;i++) 
     {

@@ -1,5 +1,6 @@
 #include "mixes.h"
 #include "switches.h"
+#include "pc_control.h"
 #include "buzzer.h"
 #include "tim.h"
 #include "usbd_custom_hid_if.h"
@@ -382,6 +383,7 @@ void mixesTask(void* param)
         mixesBuff[5] = mixData[5].output;
         mixesBuff[6] = mixData[6].output;        
         mixesBuff[7] = mixData[7].output;                      
+        PC_Apply(mixesBuff, switchesValBuff);
         xQueueSend(mixesValQueue,mixesBuff,0);
         if(externalCRSFdata.lastConfigStatus == CONFIG_CRSF_ON && externalCRSFdata.configStatus == CONFIG_CRSF_ON)
         {
