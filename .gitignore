@@ -84,4 +84,9 @@ PROJECT_PROJ.XSD
 
 *.Bak
 *.scvd
-*.iex
+*.iexbuild/
+toolchain/
+__pycache__/
+.venv/
+logs/
+.DS_Store

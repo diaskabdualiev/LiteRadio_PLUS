@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>LiteRadio → Cetus Pro</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0f1115;--card:#181b22;--txt:#e6e6e6;--mut:#8a90a0;--green:#27ae60;--blue:#2f7cf6;--orange:#e67e22;--red:#e74c3c;--grey:#4a4f5a}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+header{padding:12px 20px;display:flex;gap:14px;align-items:baseline;border-bottom:1px solid #222}
+h1{font-size:18px;margin:0;font-weight:600}
+.mut{color:var(--mut)} .small{font-size:12px}
+main{display:grid;grid-template-columns:repeat(3,minmax(300px,1fr));gap:14px;padding:14px 20px}
+.card{background:var(--card);border-radius:12px;padding:14px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin:0 0 10px;font-weight:600}
+.span2{grid-column:span 2}
+#who{display:flex;gap:14px;align-items:stretch}
+#badgeBox{flex:1}
+#badge{padding:20px;border-radius:12px;font-size:24px;font-weight:700;text-align:center;background:var(--grey);transition:background .15s}
+#hint{margin-top:8px;text-align:center;min-height:20px;color:#cfd3dc;font-size:15px}
+#arm{width:190px;border-radius:12px;display:flex;flex-direction:column;justify-content:center;align-items:center;background:#2a2d35;font-weight:700;font-size:26px}
+#arm .small{font-weight:400;margin-top:4px}
+table{border-collapse:collapse;width:100%} td{padding:3px 0} td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.sticks{display:flex;gap:18px;justify-content:center}
+.stick{text-align:center}
+canvas{background:#11141a;border-radius:10px;touch-action:none;display:block}
+.vals{font-variant-numeric:tabular-nums;margin-top:6px}
+.sw{display:flex;gap:18px;justify-content:space-around}
+.swc{text-align:center;width:70px}
+.slots{display:flex;flex-direction:column;gap:4px;margin:6px auto;width:46px}
+.slot{height:24px;border-radius:6px;background:#262a33;font-size:11px;line-height:24px;color:#666}
+.slot.on{background:var(--blue);color:#fff;font-weight:700}
+.slot.on.red{background:var(--red)} .slot.na{visibility:hidden}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+button{background:#2a2f3a;color:var(--txt);border:1px solid #3a404d;border-radius:9px;padding:10px 14px;font-size:14px;cursor:pointer}
+button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+button.warn{border-color:var(--orange)}
+.slider{display:grid;grid-template-columns:150px 1fr 60px;align-items:center;gap:10px;margin:6px 0}
+.slider span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%}
+#log{max-height:330px;overflow:auto;font-size:13px}
+#log div{padding:3px 0;border-bottom:1px solid #222}
+#log .t{color:var(--mut);margin-right:8px;font-variant-numeric:tabular-nums}
+.legend span{display:inline-block;margin-right:14px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.ring{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px dashed #7fb2ff;margin-right:5px;vertical-align:middle}
+#srv{color:var(--red);font-weight:600}
+</style></head>
+<body>
+<header><h1>LiteRadio 2 SE → Cetus Pro</h1><span class="mut">управление с ноутбука · прошивка pc-control</span><span id="srv"></span></header>
+<main>
+  <section class="card span2"><h2>Кто сейчас управляет дроном</h2>
+    <div id="who"><div id="badgeBox"><div id="badge">…</div><div id="hint" class="mut"></div></div>
+      <div id="arm">—<div class="small mut">тумблер SA</div></div></div>
+    <div class="small mut" style="margin-top:8px">ARM здесь — положение тумблера SA, то есть что пульт командует дрону. Реальный арм, батарею и наклон дрона пульт не знает: по D8 он только передаёт.</div>
+  </section>
+  <section class="card"><h2>Связь</h2>
+    <table>
+      <tr><td>Пульт по USB</td><td id="cUsb">—</td></tr>
+      <tr><td>Пульт передаёт в эфир</td><td id="cRf">—</td></tr>
+      <tr><td>Пакетов ноутбук → пульт, в секунду</td><td id="cTx">—</td></tr>
+      <tr><td>Отчётов пульт → ноутбук, в секунду</td><td id="cRx">—</td></tr>
+      <tr><td>Последняя команда в пульте, мс назад</td><td id="cAge">—</td></tr>
+      <tr><td>Ноутбук запрашивает управление</td><td id="cReq">—</td></tr>
+      <tr><td>Скорость Cetus (CH7)</td><td>всегда средняя</td></tr>
+    </table>
+  </section>
+
+  <section class="card span2"><h2>Стики — что уходит в эфир (Mode 2)</h2>
+    <div class="sticks">
+      <div class="stick"><canvas id="stL" width="240" height="240"></canvas><div class="vals" id="vL">—</div><div class="small mut">↕ газ (CH3) · ↔ рыскание (CH4)</div></div>
+      <div class="stick"><canvas id="stR" width="240" height="240"></canvas><div class="vals" id="vR">—</div><div class="small mut">↕ тангаж (CH2) · ↔ крен (CH1)</div></div>
+    </div>
+    <div class="legend small mut" style="margin-top:10px;text-align:center">
+      <span><i class="dot" style="background:var(--green)"></i>эфир, управляют стики</span>
+      <span><i class="dot" style="background:var(--blue)"></i>эфир, управляет ноутбук</span>
+      <span><i class="ring"></i>команда ноутбука</span>
+      <span>в режиме ноутбука стики можно тянуть мышкой</span></div>
+  </section>
+  <section class="card"><h2>Тумблеры</h2>
+    <div class="sw">
+      <div class="swc"><b>SA</b><div class="slots" id="swA"></div><div class="small mut">арм<br>high = ARM</div></div>
+      <div class="swc"><b>SB</b><div class="slots" id="swB"></div><div class="small mut">режим полёта</div></div>
+      <div class="swc"><b>SC</b><div class="slots" id="swC"></div><div class="small mut">верх = ноутбук<br>иначе руки</div></div>
+      <div class="swc"><b>SD</b><div class="slots" id="swD"></div><div class="small mut">видео</div></div>
+    </div>
+    <div class="small mut" style="margin-top:8px">Подсвечено положение, которое видит прошивка. Проверено 27 декабря: SC вверх = high; SA high = ARM (летал); SB читает все три положения.</div>
+  </section>
+
+  <section class="card span2"><h2>Управление с ноутбука</h2>
+    <div class="btns">
+      <button id="bWatch">Только смотреть</button>
+      <button id="bPc">Ноутбук управляет стиками</button>
+      <button id="bCenter">Центр, газ в ноль</button>
+      <button id="bPause" class="warn">Тест обрыва: замолчать на 3 с</button>
+    </div>
+    <div class="small mut" style="margin-bottom:8px">Ноутбук получит стики, только когда SC вверху. SA (арм) всегда только руками. <b>Пробел или Esc</b> — сразу «только смотреть». Если вкладка уйдёт в фон или закроется, ноутбук через 0,7 с отпустит управление.</div>
+    <div class="slider"><span>Крен (CH1)</span><input id="s0" type="range" min="988" max="2012" value="1500"><span id="l0">1500</span></div>
+    <div class="slider"><span>Тангаж (CH2)</span><input id="s1" type="range" min="988" max="2012" value="1500"><span id="l1">1500</span></div>
+    <div class="slider"><span>Газ (CH3)</span><input id="s2" type="range" min="988" max="1300" value="988"><span id="l2">988</span></div>
+    <div class="slider"><span>Рыскание (CH4)</span><input id="s3" type="range" min="988" max="2012" value="1500"><span id="l3">1500</span></div>
+    <label class="small"><input type="checkbox" id="unlock"> Снять ограничение газа 1300 — <span style="color:var(--red)">только без пропеллеров или когда уверен</span></label>
+  </section>
+  <section class="card"><h2>Журнал</h2><div id="log"></div></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let S = null, cmd = [1500, 1500, 988, 1500], sending = false, pending = null;
+const POS = ['low', 'mid', 'high'];
+
+function post(o) { pending = Object.assign(pending || {}, o); if (!sending) flush(); }
+async function flush() {
+  if (!pending) return;
+  sending = true; const o = pending; pending = null;
+  try { await fetch('/api/cmd', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(o)}); } catch (e) {}
+  sending = false; if (pending) flush();
+}
+function cap() { return (S && S.thr_unlock) ? 2012 : ((S && S.thr_cap) || 1300); }
+function sendCmd() { cmd[2] = Math.min(cmd[2], cap()); syncSliders(); post({cmd: cmd.slice()}); }
+function syncSliders() { for (let i = 0; i < 4; i++) { $('s' + i).value = cmd[i]; $('l' + i).textContent = cmd[i]; } }
+
+for (let i = 0; i < 4; i++) $('s' + i).addEventListener('input', e => { cmd[i] = +e.target.value; sendCmd(); });
+$('bWatch').onclick = () => post({mode: 'watch'});
+$('bPc').onclick = () => { cmd = [1500, 1500, 988, 1500]; syncSliders(); post({mode: 'pc', cmd: cmd.slice()}); };
+$('bCenter').onclick = () => { cmd = [1500, 1500, 988, 1500]; sendCmd(); };
+$('bPause').onclick = () => post({pause_ms: 3000});
+$('unlock').onchange = e => { post({thr_unlock: e.target.checked}); if (!e.target.checked) { cmd[2] = Math.min(cmd[2], 1300); sendCmd(); } };
+document.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Escape') { e.preventDefault(); post({mode: 'watch'}); } });
+
+function bindDrag(id, xi, yi, springY) {
+  const cv = $(id); let drag = false;
+  const set = e => {
+    const r = cv.getBoundingClientRect(), m = 14;
+    const fx = Math.min(1, Math.max(0, (e.clientX - r.left - m) / (r.width - 2 * m)));
+    const fy = Math.min(1, Math.max(0, 1 - (e.clientY - r.top - m) / (r.height - 2 * m)));
+    cmd[xi] = Math.round(988 + fx * 1024); cmd[yi] = Math.round(988 + fy * 1024); sendCmd();
+  };
+  cv.addEventListener('pointerdown', e => { if (!S || S.mode !== 'pc') return; drag = true; cv.setPointerCapture(e.pointerId); set(e); });
+  cv.addEventListener('pointermove', e => { if (drag) set(e); });
+  const up = () => { if (!drag) return; drag = false; cmd[xi] = 1500; if (springY) cmd[yi] = 1500; sendCmd(); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+}
+bindDrag('stL', 3, 2, false);
+bindDrag('stR', 0, 1, true);
+
+function drawStick(id, xv, yv, gx, gy, color) {
+  const cv = $(id), c = cv.getContext('2d'), W = cv.width, H = cv.height, m = 14;
+  c.clearRect(0, 0, W, H);
+  c.strokeStyle = '#2c313c'; c.lineWidth = 1;
+  c.strokeRect(m, m, W - 2 * m, H - 2 * m);
+  c.beginPath(); c.moveTo(W / 2, m); c.lineTo(W / 2, H - m); c.moveTo(m, H / 2); c.lineTo(W - m, H / 2); c.stroke();
+  const px = v => m + (v - 988) / 1024 * (W - 2 * m), py = v => H - m - (v - 988) / 1024 * (H - 2 * m);
+  if (gx != null) {
+    c.setLineDash([4, 4]); c.strokeStyle = '#7fb2ff'; c.lineWidth = 2;
+    c.beginPath(); c.arc(px(gx), py(gy), 13, 0, 2 * Math.PI); c.stroke(); c.setLineDash([]);
+  }
+  if (xv != null) { c.fillStyle = color; c.beginPath(); c.arc(px(xv), py(yv), 9, 0, 2 * Math.PI); c.fill(); }
+}
+
+function drawSwitch(id, pos, twoPos, redHigh) {
+  const el = $(id); const order = [2, 1, 0];
+  el.innerHTML = order.map(p => {
+    const na = twoPos && p === 1;
+    const on = pos === p;
+    return `<div class="slot${on ? ' on' : ''}${on && redHigh && p === 2 ? ' red' : ''}${na ? ' na' : ''}">${POS[p]}</div>`;
+  }).join('');
+}
+
+function render() {
+  const st = S && S.status;
+  let txt, col, hint = '';
+  if (!S) { txt = 'Нет связи с сервером дашборда'; col = 'var(--grey)'; }
+  else if (!S.connected) { txt = 'Пульт не найден по USB'; col = 'var(--grey)'; hint = 'Подключи кабель к MacBook'; }
+  else if (!st) { txt = 'Пульт на USB, но не передаёт'; col = 'var(--grey)'; hint = 'Пульт выключен или в режиме джойстика — включи его кнопкой питания'; }
+  else if (st.state === 1) { txt = 'Управляет НОУТБУК'; col = 'var(--blue)'; hint = 'Опусти SC — управление сразу вернётся к стикам'; }
+  else if (st.state === 2) { txt = 'Стики пульта · ноутбук заблокирован'; col = 'var(--orange)'; hint = 'Команды ноутбука пропадали дольше 100 мс. Чтобы вернуть ноутбуку: опусти SC и снова подними'; }
+  else {
+    txt = 'Управляют стики пульта'; col = 'var(--green)';
+    hint = S.mode === 'pc' ? (st.sc === 2 ? 'SC вверху, ждём свежих команд ноутбука' : 'Ноутбук готов — подними SC вверх') : (st.sc === 2 ? 'SC вверху, но ноутбук только смотрит и ничего не перехватывает. Отдать стики ноутбуку — кнопка «Ноутбук управляет стиками»' : 'Ноутбук только смотрит — стики всегда у тебя');
+  }
+  $('badge').textContent = txt; $('badge').style.background = col; $('hint').textContent = hint;
+
+  const arm = $('arm');
+  if (st) { arm.firstChild.textContent = st.sa_high ? 'ARM' : 'дизарм'; arm.style.background = st.sa_high ? 'var(--red)' : '#2a2d35'; }
+  else { arm.firstChild.textContent = '—'; arm.style.background = '#2a2d35'; }
+
+  drawSwitch('swA', st ? (st.sa_high ? 2 : 0) : null, true, true);
+  drawSwitch('swB', st ? st.sb : null, false, false);
+  drawSwitch('swC', st ? st.sc : null, false, false);
+  drawSwitch('swD', st ? (st.sd_high ? 2 : 0) : null, true, false);
+
+  const out = st ? st.out : null;
+  const dotCol = st && st.state === 1 ? '#2f7cf6' : '#27ae60';
+  const g = S && S.mode === 'pc' ? [S.cmd[0], S.cmd[1], Math.min(S.cmd[2], cap()), S.cmd[3]] : null;
+  drawStick('stL', out && out[3], out && out[2], g && g[3], g && g[2], dotCol);
+  drawStick('stR', out && out[0], out && out[1], g && g[0], g && g[1], dotCol);
+  $('vL').textContent = out ? `газ ${out[2]} · рыскание ${out[3]}` : '—';
+  $('vR').textContent = out ? `тангаж ${out[1]} · крен ${out[0]}` : '—';
+
+  $('cUsb').textContent = S ? (S.connected ? 'есть' : 'нет') : '—';
+  $('cRf').textContent = st ? 'да' : 'нет';
+  $('cTx').textContent = S ? (S.paused ? '0 (тест обрыва)' : S.tx_rate) : '—';
+  $('cRx').textContent = S ? S.rx_rate : '—';
+  $('cAge').textContent = st ? (st.age_ms >= 255 ? '>255' : st.age_ms) : '—';
+  $('cReq').textContent = S ? (S.mode === 'pc' ? 'да' : 'нет') : '—';
+  $('bWatch').classList.toggle('active', !!S && S.mode === 'watch');
+  $('bPc').classList.toggle('active', !!S && S.mode === 'pc');
+  $('s2').max = cap(); $('unlock').checked = !!(S && S.thr_unlock);
+
+  if (S) $('log').innerHTML = S.events.slice().reverse().map(e =>
+    `<div><span class="t">${new Date(e.t * 1000).toLocaleTimeString('ru-RU')}</span>${e.text}</div>`).join('');
+}
+
+async function poll() {
+  try {
+    const r = await fetch('/api/state', {cache: 'no-store'});
+    S = await r.json(); $('srv').textContent = '';
+  } catch (e) { S = null; $('srv').textContent = 'сервер дашборда не отвечает'; }
+  render(); setTimeout(poll, 50);
+}
+syncSliders(); poll();
+</script>
+</body></html>
